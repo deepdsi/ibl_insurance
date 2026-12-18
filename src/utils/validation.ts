@@ -34,7 +34,7 @@ export const claimPayloadSchema = z.object({
 });
 
 export const reviewClaimSchema = z.object({
-  status: z.enum(['Submitted', 'Under Review', 'Approved', 'Partially Approved', 'Rejected', 'Paid']),
+  status: z.enum(['Approved', 'Partially Approved', 'Rejected']),
   reviewerNotes: z.string().trim().optional(),
   rejectionReason: z.string().trim().optional(),
 }).superRefine((data, ctx) => {

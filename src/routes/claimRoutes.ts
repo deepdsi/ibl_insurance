@@ -5,6 +5,7 @@ import { requireAuth, type AuthRequest } from '../middleware/auth';
 import { upload } from '../utils/upload';
 import { parseLineItemsInput } from '../utils/claimPayload';
 import { formatCurrency } from '../utils/currency';
+import { applyReviewDecision } from '../services/claimReview';
 import {
   claimPayloadSchema,
   objectIdSchema,
@@ -197,22 +198,24 @@ router.post('/:id/review', requireAuth(['reviewer', 'admin']), async (req: Reque
     }
 
     const { status, reviewerNotes, rejectionReason } = parsedBody.data;
-    const claim = await Claim.findById(req.params.id);
+    const claim = await applyReviewDecision({
+      claimId: parsedParams.data,
+      reviewerId: authReq.user?.id || 'system',
+      status,
+      reviewerNotes,
+      rejectionReason,
+    });
 
     if (!claim) {
-      return res.status(404).json({ message: 'Claim not found' });
-    }
+      const claimExists = await Claim.exists({ _id: parsedParams.data });
+      if (!claimExists) {
+        return res.status(404).json({ message: 'Claim not found' });
+      }
 
-    claim.status = status;
-    claim.reviewerNotes = reviewerNotes;
-    claim.rejectionReason = rejectionReason;
-    claim.auditTrail.push({
-      changedBy: authReq.user?.id || 'system',
-      action: `Status changed to ${status}`,
-      timestamp: new Date(),
-      reason: reviewerNotes || rejectionReason,
-    });
-    await claim.save();
+      return res.status(409).json({
+        message: 'Claim was already reviewed. Refresh to see the latest decision.',
+      });
+    }
 
     res.json({
       ...claim.toObject(),

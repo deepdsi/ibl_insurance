@@ -142,6 +142,7 @@ Frontend folders:
 - Zod validation is used on backend request boundaries for auth, claim payloads, review decisions, admin status updates, and object ids. This prevents malformed data from reaching business logic.
 - File uploads are stored on the local filesystem under `src/uploads` and served through `/uploads`. This is simple for local development, but a production deployment should use object storage such as S3/R2 and stricter access controls.
 - Claim audit trails are embedded in the claim document. This makes claim history easy to fetch with the claim, but very large audit histories could eventually justify a separate collection.
+- Review decisions use an atomic compare-and-set update: the database changes a claim only if it is still `Submitted` or `Under Review`. If two reviewers decide the same claim concurrently, the first decision wins and the other request receives `409 Conflict`, preventing a silent last-write-wins overwrite and keeping the audit trail consistent.
 - Admin fraud flags are rule-based. The current rule compares claims against other claims with the same procedure code.
 - Coverage calculation is deterministic and fixed for all claims. There is no per-member deductible tracking or annual usage ledger yet, so the annual limit is applied per calculation rather than across a real policy year history.
 
